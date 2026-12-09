@@ -91,7 +91,7 @@ export interface ManuscriptFigure {
 export interface Manifest {
   version: number
   generated: string
-  manuscript: { title: string; authors: string[]; abstract: string }
+  manuscript: { title: string; authors: string[] }
   fields: FieldInfo[]
   settings: {
     necrosis_onset: number

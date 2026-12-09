@@ -630,22 +630,14 @@ def manuscript_figures(manuscript: Path) -> list[dict]:
 
 
 def manuscript_metadata(manuscript: Path) -> dict:
-    """Title, authors and abstract of the manuscript."""
+    """Title and authors of the manuscript. The app does not show the abstract."""
     tex = (manuscript / "spt_manuscript.tex").read_text(encoding="utf-8")
     title = re.search(r"^\\title\{(.+)\}\s*$", tex, re.M).group(1)
     authors = []
     for match in re.finditer(r"^\\author(?:\[[^\]]*\])?(?=\{)", tex, re.M):
         name, _ = braced(tex, match.end())
         authors.append(re.sub(r"\\corref\{[^}]*\}", "", name).strip())
-    abstract = tex[tex.index("\\begin{abstract}") : tex.index("\\end{abstract}")]
-    abstract = "\n".join(
-        line for line in abstract.splitlines()[1:] if not line.lstrip().startswith("%")
-    )
-    return {
-        "title": title,
-        "authors": authors,
-        "abstract": latex_to_markdown(abstract, {}),
-    }
+    return {"title": title, "authors": authors}
 
 
 # ---------------------------------------------------------------- studies
