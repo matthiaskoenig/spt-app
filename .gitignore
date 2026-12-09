@@ -1,7 +1,6 @@
 .idea
-.venv/
+node_modules/
+dist/
+*.tsbuildinfo
 __pycache__/
-.pytest_cache/
-.ruff_cache/
-.ty_cache/
-.streamlit/secrets.toml
+public/spt-app-data.*

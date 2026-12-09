@@ -1,142 +1,100 @@
 # Development and data updates
 
-## Environment and checks
+## Application
 
-Use uv 0.13.4 or newer. If an existing uv installation is older, run
-`uv self update` before syncing. Development and CI use Python 3.14, matching
-the interpreter selected in `.python-version`.
-
-```bash
-uv sync --locked
-uv run --no-sync ruff check .
-uv run --no-sync ruff format --check .
-uv run --no-sync ty check
-uv run --no-sync pytest -q
-```
-
-Run `./fcode.sh` to sort imports and format Python files with Ruff. The
-`./protein_app` launcher starts Streamlit using the locked environment.
-CI runs the same checks. Update dependencies with `uv lock --upgrade`, then
-sync and run the checks again. Keep direct dependency requirements in
-`pyproject.toml` current when upgrading.
-
-Streamlit supplies Pillow as a runtime dependency. Asset import also uses
-Pillow, declared explicitly in the development group. OpenCV and system OpenGL
-packages are no longer required.
-
-## Refresh the simulation media
-
-The app runs entirely from the committed `data/` directory. The optional refresh
-workflow requires a separate porous_media checkout, its research environment,
-completed SPT analysis, the original study data, and FFmpeg. These are not app
-runtime requirements.
-
-Use the current `results/spt/catalog.tsv` for simulation conditions and each
-figure's `manifest.json` to resolve its active generation. Older plot catalogues
-can still refer to previous generations. The catalogue must contain all 48
-complete simulations: six zonation patterns and eight substrate flows. Flow
-units remain unspecified because the source does not declare them.
-
-Current analysis figures contain five time points and five scalar fields over
-24 hours. The full lobule geometry, manuscript color maps, and shared color
-ranges come from the upstream renderer. The app stores images at 2000 pixels
-wide. Videos contain 200 frames at 12 fps, use H.264 with `yuv420p`, and include
-MP4 fast-start metadata.
-
-If the current analysis has no videos, generate them in a separate temporary
-output directory. From the porous_media checkout, after syncing its research
-environment:
+The app is a Vue 3 + TypeScript single-page application built with Vite. It uses
+hash routing and a relative base path, so the built `dist/` folder works on
+GitHub Pages and from any static file server. Charts use Plotly, loaded on
+demand.
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 MPLBACKEND=Agg MPLCONFIGDIR=/tmp/spt-app-mpl \
-  .venv/bin/python -m research.spt.plot_geometry \
-  --input-root /data/koeniglab/spt \
-  --data-root results/spt \
-  --output-root /tmp/spt-app-source \
-  --study simulations --geometry lobulus \
-  --formats png --no-overviews \
-  --video-frames 200 --fps 12 --dpi 125 --workers 4
+npm ci
+npm run dev           # http://localhost:5173
+npm run check         # lint, format check, type check, tests
+npm run build         # type check and build dist/
 ```
 
-This reads existing reconstructed simulation histories and writes only to the
-temporary output directory. It does not rerun simulations or alter the study
-data or existing analysis. Do not create videos from the five static snapshots;
-the renderer samples native simulation histories at all 200 requested times.
+| Path | Contents |
+| --- | --- |
+| `src/views/` | One view per route: overview, simulations, patterns & doses, convergence, figures |
+| `src/components/` | Video player, Plotly wrapper, pattern-dose matrix, pattern icon |
+| `src/lib/` | Data loading, types of the data bundle, chart builders, palette, formatting |
+| `tests/` | Unit tests and integrity tests of `public/data` |
+| `scripts/import_results.py` | Builds `public/data` from the SPT analysis |
+| `public/data/` | The committed data bundle served by the app |
 
-From the spt-app checkout, import conditions from the current analysis and both
-images and videos from the new export:
+### Colors
 
-```bash
-uv run --no-sync python data/convert_videos_images.py \
-  --source-root ../porous_media/results/spt \
-  --media-root /tmp/spt-app-source
-```
+Zonation patterns A-G use categorical slots 1-7 of the validated reference
+palette; doses are an 8-step ordinal ramp of the pattern hue (light to dark on
+the light theme, dark to light on the dark theme). Mesh resolutions use an
+ordinal blue ramp from coarse to fine; heatmap cells use the blue sequential
+ramp. `tests/palette.test.ts` checks monotone lightness steps of all ramps.
+Videos keep the color maps and cohort-wide color limits of the upstream
+renderer.
 
-If the current analysis already contains videos, omit `--media-root`. The
-importer validates the cohort, artifact fingerprints, source histories, layers,
-and shared color ranges before preparing replacements. All conversions finish
-in a temporary directory before any bundled assets are replaced. Run the tests
-after importing and review the resulting images and video playback.
+## Data bundle
 
-`data/provenance.json` records the source commit, source catalogue hash, rendering
-options, active figure generations, and SHA-256 hashes for source and bundled
-media. Commit it together with `simulations.tsv` and all updated images and videos.
+`public/data` holds everything the app shows:
 
-## Refresh the convergence study
+| File | Contents |
+| --- | --- |
+| `manifest.json` | Manuscript metadata, readouts, patterns, doses, every run with endpoints and media, convergence meshes, figures with captions, provenance |
+| `simulations/runs/simNNN.json` | Native lobule means and SDs, hourly spatial profiles |
+| `simulations/cohort.json` | All 56 time courses resampled every 10 min |
+| `convergence/runs/*.json` | As above for each mesh |
+| `convergence/differences.json` | Differences of lobule means and profile RMSE from the finest mesh |
+| `media/` | H.264 videos (200 frames, 12 fps, fast start) and WebP snapshot figures |
+| `figures/` | Manuscript figures as WebP |
 
-The convergence view bundles all seven resolutions in increasing full-lobule
-cell count: `50000`, `37250`, `25000`, `18750`, `12500`, `09375`, and `06250`.
-Mesh labels are source identifiers. They do not imply a physical length unit.
-The two finest histories end at 77,687.6 and 36,590 seconds, respectively.
-Keep these histories and their original completion status in the catalogue.
+Lobule means and SDs are volume weighted, from the per-run numeric cache of the
+analysis. Spatial profiles use the upstream analysis definitions
+(`research.spt.analysis_data`): cell values and volumes are interpolated at
+hourly times before volume-weighted binning over the normalized position
+(0 periportal, 1 perivenous) in 20 bins. Necrosis is stored as a fraction and
+displayed in percent.
 
-Generate convergence videos and matching figures from the porous_media checkout:
+### Refresh the data
 
-```bash
-PYTHONDONTWRITEBYTECODE=1 MPLBACKEND=Agg \
-  MPLCONFIGDIR=/tmp/spt-app-convergence-mpl \
-  .venv/bin/python -m research.spt.plot_geometry \
-  --input-root /data/koeniglab/spt \
-  --data-root results/spt \
-  --output-root /tmp/spt-app-convergence-source \
-  --study convergence --geometry lobulus \
-  --formats png --no-overviews \
-  --video-frames 200 --fps 12 --dpi 125 --workers 4
-```
+The refresh needs a porous_media checkout with its research environment, the
+completed SPT analysis, the manuscript sources and FFmpeg.
 
-From the spt-app checkout, import the seven media sets and the current numerical
-analysis:
+1. Render videos and time-course figures of every history into a temporary
+   folder. Rendering one study at a time shares the color limits across its
+   runs. From the porous_media checkout:
 
-```bash
-uv run --no-sync python -m data.import_convergence \
-  --source-root ../porous_media/results/spt \
-  --media-root /tmp/spt-app-convergence-source
-```
+   ```bash
+   for study in simulations convergence; do
+     for geometry in lobulus combined; do
+       PYTHONDONTWRITEBYTECODE=1 MPLBACKEND=Agg \
+         .venv/bin/python -m research.spt.plot_geometry \
+         --input-root /data/koeniglab/spt/2026-11-24 \
+         --data-root /data/koeniglab/spt/2026-11-24/results \
+         --output-root /datam2/tmp/spt-app-media/$study \
+         --study $study --geometry $geometry \
+         --formats png --no-overviews \
+         --video-frames 200 --fps 12 --dpi 125 --workers 6
+     done
+   done
+   ```
 
-The importer resolves active manifests under `figures/convergence_lobulus`,
-`analysis/convergence_lobulus`, and `overviews/convergence_lobulus`. It checks
-artifact fingerprints, the seven-mesh cohort, full-lobule cell counts, the common
-time interval, and the finest available reference. It prepares every file before
-replacing files in `data/convergence/`. The separate convergence provenance
-records source and exported hashes, generations, source revision, worktree state,
-and renderer source hashes. Simulation assets remain independent.
+   This reads the existing histories and writes only to the output folder.
 
-The app presents native histories through each run's actual endpoint, alongside
-matched comparisons over 0 to 36,590 seconds (10.1639 hours). Spatial figures use
-0, 5,400, and 36,590 seconds. The resolution plot compares means at 5,400 seconds
-(1.5 hours). Differences at matched times use mesh `06250`, with 39,246 lobule
-cells, as the finest available reference. Spatial RMSE uses reference bin volume
-and reports the fraction of reference volume covered by matching populated bins.
-These comparisons do not assume a continuum solution or convergence order.
+2. Build the bundle. From the spt-app checkout:
 
-All seven meshes remain visible, including the large substrate/product values
-from `50000`. Linear and symlog views are available. Quantitative plots display
-necrosis in percent; mesh maps and exported tables retain fractions. Undefined
-relative differences remain missing. The source mean-difference table carries a reference cell count
-in every row; the importer joins the actual run cell counts from the geometry
-metadata while preserving difference values and missing entries. This
-transformation is recorded in provenance.
+   ```bash
+   PYTHONPATH=../porous_media ../porous_media/.venv/bin/python \
+     scripts/import_results.py \
+     --results /data/koeniglab/spt/2026-11-24/results \
+     --media /datam2/tmp/spt-app-media \
+     --manuscript <manuscript>/SPT_2024_Elsevier
+   ```
 
-TSV exports use LF line endings and retain numeric strings and empty fields.
-Editor and Git format rules preserve trailing empty columns, which carry missing
-metadata rather than redundant whitespace.
+   The importer validates the 7 x 8 simulation cohort, resolves the active
+   generation of every artifact, checks frame counts against the rendered frame
+   times and writes into a staging folder that replaces `public/data` only when
+   everything succeeded. Figure numbers and captions are read from
+   `spt_manuscript.tex`.
+
+3. Run `npm run check`, look at the app with `npm run dev` and commit
+   `public/data` together with any code changes.

@@ -1,36 +1,45 @@
 ![spt-app logo](https://github.com/matthiaskoenig/spt-app/raw/main/docs/images/spt-app.png)
 
+# spt-app: interactive results of the SPT liver model
 
-# spt-app: web application of SPT model
-
-This project provides the visualization of the simulation results at [https://sptmodel.streamlit.app](https://sptmodel.streamlit.app).
+This project provides the interactive results of the SPT model at
+[https://matthiaskoenig.github.io/spt-app/](https://matthiaskoenig.github.io/spt-app/).
 
 Simulation of zonation-function relationships in the liver using coupled multiscale models: Application to drug-induced liver injury
-Steffen Gerhäusser, Lena Lambers, Luis Mandl, Julian Franquinet, Tim Ricken, Matthias König
+Steffen Gerhäusser, Michelle Elias, Ahmed Ghallab, Lena Lambers, Luis Mandl, Julian Franquinet, Sonia Villegas, Uta Dahmen, Tim Ricken, Matthias König
 bioRxiv 2024.03.26.586870; doi: [10.1101/2024.03.26.586870](https://doi.org/10.1101/2024.03.26.586870)
 
+The app is a static Vue 3 single-page application hosted on GitHub Pages. It
+needs no server: all results are bundled under `public/data`.
 
-## Run app
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.4 or
-newer. The app uses Python 3.14 and the committed dependency lockfile.
+- **Overview**: necrosis after 24 h for all 7 zonation patterns and 8 doses,
+  per-pattern summary and the model overview figure.
+- **Simulations**: any of the 56 simulations as a lobule video with
+  frame-accurate controls. Lobule time courses and periportal-perivenous profiles
+  follow the video time; clicking a time course moves the video there.
+- **Patterns & doses**: time courses of all doses per pattern, dose responses at
+  any time point and side-by-side videos of all patterns per dose.
+- **Convergence**: the six mesh resolutions with videos, time courses,
+  differences from the finest mesh and spatial profiles.
+- **Figures**: all main and supplementary manuscript figures with captions.
+
+## Run locally
+
+Requires Node.js 22 or newer.
 
 ```bash
-uv sync --locked --no-dev
-uv run --no-sync streamlit run spt_app.py
+npm ci
+npm run dev       # development server
+npm run build     # static site in dist/
+npm run preview   # serve the built site
 ```
 
-All 48 simulation images and videos are bundled with the app. Select one of six
-zonation patterns and substrate flows 0 through 7. Media is served by the app,
-so a local checkout displays its own simulation results.
+`npm run check` runs ESLint, Prettier, vue-tsc and the Vitest suite, including
+integrity checks of the bundled data. Pushes to `main` are built and deployed to
+GitHub Pages by the CI workflow.
 
-Choose **Convergence study** to explore all seven mesh resolutions, their videos
-and mesh geometries, native and matched time courses, spatial profiles, and
-differences from the finest available mesh. Download the numerical tables or
-the matched NetCDF analysis. Two source histories stop before 24 hours;
-comparisons use their shared interval of 0 to 36,590 seconds.
-
-See [development and data updates](docs/development.md) for checks and refreshing
-the bundled media from the porous_media SPT analysis.
+See [development and data updates](docs/development.md) for refreshing the data
+bundle from the SPT analysis.
 
 ## License
 - Source Code: [MIT](https://opensource.org/license/MIT)

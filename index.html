@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Interactive results of the SPT liver model: multiscale simulation of zonation-function relationships and drug-induced liver injury."
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>SPT liver model</title>
+    <script>
+      // Apply the stored or system theme before the first paint.
+      try {
+        const stored = localStorage.getItem('spt-app-theme')
+        const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+        document.documentElement.dataset.theme = stored || (dark ? 'dark' : 'light')
+      } catch {
+        // Keep the light default.
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
