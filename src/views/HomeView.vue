@@ -4,7 +4,6 @@ import { RouterLink, useRouter } from 'vue-router'
 
 import PatternDoseMatrix from '@/components/PatternDoseMatrix.vue'
 import PatternIcon from '@/components/PatternIcon.vue'
-import { dataUrl } from '@/lib/data'
 import { formatHours } from '@/lib/format'
 import { patternColor, theme } from '@/lib/palette'
 import { useManifest } from '@/lib/store'
@@ -13,7 +12,6 @@ import type { SimulationRun } from '@/lib/types'
 const manifest = useManifest()
 const router = useRouter()
 const { title, authors, abstract } = manifest.manuscript
-const overview = manifest.figures.find((figure) => figure.number === '1')
 const patterns = manifest.simulations.patterns
 const doses = manifest.simulations.doses
 const runs = manifest.simulations.runs
@@ -53,11 +51,55 @@ function open(run: SimulationRun): void {
   void router.push({ name: 'simulations', params: { run: run.id } })
 }
 
+const convergence = manifest.convergence
+const sectionDoses = manifest.sections.videos.filter((video) => video.dose_mg !== null)
+const onsets = runs
+  .map((run) => run.necrosis_onset_s)
+  .filter((value): value is number => value !== null)
+const atHighest = runs.filter((run) => run.dose === doses.length - 1)
+const necrosisAtHighest = atHighest.map((run) => run.final.rr_necrosis * 100)
+
+const kpis = computed(() => [
+  {
+    label: 'Simulations',
+    value: `${runs.length}`,
+    note: `${patterns.length} zonation patterns × ${doses.length} doses`,
+  },
+  {
+    label: 'Cells per lobule',
+    value: (runs[0]?.num_cells_lobule ?? 0).toLocaleString('en-US'),
+    note: 'cellular SPT models coupled to the lobule',
+  },
+  {
+    label: `Necrosis at ${doses[doses.length - 1]?.label ?? ''}`,
+    value: `${Math.min(...necrosisAtHighest).toFixed(0)}-${Math.max(...necrosisAtHighest).toFixed(0)}`,
+    unit: '%',
+    note: 'of the lobule after 24 h, over patterns',
+  },
+  {
+    label: 'Earliest necrosis',
+    value: onsets.length ? formatHours(Math.min(...onsets)).replace(' h', '') : '-',
+    unit: 'h',
+    note: `first ${threshold * 100} % of the lobule necrotic`,
+  },
+  {
+    label: 'Convergence meshes',
+    value: `${convergence.runs.length}`,
+    note: `pattern ${patterns[convergence.condition.pattern]?.letter ?? ''}, ${doses[convergence.condition.dose]?.label ?? ''}`,
+  },
+  {
+    label: 'Liver sections',
+    value: `${sectionDoses.length}`,
+    unit: 'doses',
+    note: `APAP ${Math.min(...sectionDoses.map((v) => v.dose_mg ?? 0))}-${Math.max(...sectionDoses.map((v) => v.dose_mg ?? 0))} mg/kg, mouse`,
+  },
+])
+
 const sections = [
   {
     to: '/simulations',
-    title: 'Simulation explorer',
-    text: 'Play any of the 56 simulations with time-synchronized lobule means and spatial profiles.',
+    title: 'Simulations',
+    text: 'All 56 simulations with videos, synchronized lobule means and spatial profiles.',
   },
   {
     to: '/cohort',
@@ -70,6 +112,11 @@ const sections = [
     text: 'Six mesh resolutions of the same simulation: videos, time courses and differences.',
   },
   {
+    to: '/sections',
+    title: 'Liver sections',
+    text: 'Model prediction of APAP necrosis on the mouse liver sections over 24 h.',
+  },
+  {
     to: '/figures',
     title: 'Manuscript figures',
     text: 'All main and supplementary figures with their captions, zoomable.',
@@ -79,21 +126,29 @@ const sections = [
 
 <template>
   <div class="page">
-    <section class="hero">
-      <p class="hero__eyebrow">Interactive results</p>
-      <h1>{{ title }}</h1>
-      <p class="hero__authors">{{ authors.join(', ') }}</p>
-      <div class="hero__links">
+    <header class="head">
+      <div class="head__text">
+        <p class="eyebrow">Manuscript · interactive results</p>
+        <h1>{{ title }}</h1>
+        <p class="authors">{{ authors.join(', ') }}</p>
+      </div>
+      <div class="head__links">
         <a class="button button--primary" href="https://doi.org/10.1101/2024.03.26.586870">
           Preprint (bioRxiv)
         </a>
-        <a class="button" href="https://doi.org/10.5281/zenodo.10933166">All results (Zenodo)</a>
+        <a class="button" href="https://doi.org/10.5281/zenodo.10933166">Results (Zenodo)</a>
         <a class="button" href="https://github.com/matthiaskoenig/spt-model">SPT model (SBML)</a>
       </div>
-      <details class="hero__abstract">
-        <summary>Abstract</summary>
-        <p>{{ abstract }}</p>
-      </details>
+    </header>
+
+    <section class="kpis" aria-label="Key figures">
+      <div v-for="kpi in kpis" :key="kpi.label" class="kpi">
+        <p class="kpi__label">{{ kpi.label }}</p>
+        <p class="kpi__value">
+          {{ kpi.value }} <small v-if="kpi.unit">{{ kpi.unit }}</small>
+        </p>
+        <p class="kpi__note">{{ kpi.note }}</p>
+      </div>
     </section>
 
     <section class="grid">
@@ -165,67 +220,66 @@ const sections = [
       </div>
     </section>
 
-    <section v-if="overview" class="panel overview">
-      <div class="panel__header">
-        <h2>Figure {{ overview.number }}. {{ overview.title }}</h2>
-        <RouterLink :to="{ name: 'figures', params: { id: overview.id } }" class="button">
-          Open figure
-        </RouterLink>
+    <section class="bottom">
+      <div class="panel">
+        <div class="panel__header">
+          <h2>Explore</h2>
+        </div>
+        <ul class="modules">
+          <li v-for="section in sections" :key="section.to">
+            <RouterLink :to="section.to">{{ section.title }}</RouterLink>
+            <span class="small muted">{{ section.text }}</span>
+          </li>
+        </ul>
       </div>
-      <img
-        :src="dataUrl(overview.image)"
-        :width="overview.size[0]"
-        :height="overview.size[1]"
-        :alt="`Figure ${overview.number}: ${overview.title}`"
-        :style="{ aspectRatio: `${overview.size[0]} / ${overview.size[1]}` }"
-        loading="lazy"
-      />
-    </section>
-
-    <section class="cards" aria-label="Explore">
-      <RouterLink v-for="section in sections" :key="section.to" :to="section.to" class="card">
-        <h3>{{ section.title }} <span aria-hidden="true">→</span></h3>
-        <p class="small muted">{{ section.text }}</p>
-      </RouterLink>
+      <div class="panel">
+        <div class="panel__header">
+          <h2>Abstract</h2>
+        </div>
+        <p class="abstract small">{{ abstract }}</p>
+      </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.hero {
-  max-width: 64rem;
-  margin: 0.5rem 0 1.75rem;
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  margin-bottom: 1.25rem;
 }
-.hero__eyebrow {
-  text-transform: uppercase;
+.head__text {
+  max-width: 78rem;
+}
+.eyebrow {
+  margin: 0 0 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
   letter-spacing: 0.08em;
-  font-size: 0.75rem;
-  font-weight: 700;
+  text-transform: uppercase;
   color: var(--accent);
-  margin-bottom: 0.5rem;
 }
-.hero__authors {
+.head h1 {
+  font-size: 1.375rem;
+  margin-bottom: 0.25rem;
+}
+.authors {
+  margin: 0;
+  font-size: 0.875rem;
   color: var(--text-secondary);
 }
-.hero__links {
+.head__links {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 1rem 0;
-}
-.hero__abstract summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-.hero__abstract p {
-  margin-top: 0.5rem;
-  max-width: 80ch;
-  color: var(--text-secondary);
 }
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  gap: 1.25rem;
+  gap: var(--gap);
   align-items: start;
 }
 .grid .panel + .panel {
@@ -250,41 +304,55 @@ const sections = [
   height: 22px;
   border-radius: 2px;
 }
-.overview {
-  margin-top: 1.25rem;
-}
-.overview img {
-  width: 100%;
-  height: auto;
-  display: block;
-  background: #fff;
-  border-radius: var(--radius-small);
-}
-.cards {
+.bottom {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1rem;
-  margin-top: 1.25rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  gap: var(--gap);
+  margin-top: var(--gap);
+  align-items: start;
 }
-.card {
-  display: block;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1rem 1.25rem;
-  color: var(--text-primary);
+.bottom .panel + .panel {
+  margin-top: 0;
+}
+.modules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.modules li {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--border);
+  align-items: baseline;
+}
+.modules li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.modules a {
+  font-weight: 600;
   text-decoration: none;
-  box-shadow: var(--shadow);
 }
-.card:hover {
-  border-color: var(--accent);
+.modules a:hover {
+  text-decoration: underline;
 }
-.card h3 {
-  color: var(--accent);
+.abstract {
+  margin: 0;
+  color: var(--text-secondary);
+  max-width: 110ch;
 }
 @media (max-width: 1100px) {
-  .grid {
+  .grid,
+  .bottom {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .modules li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem;
   }
 }
 </style>

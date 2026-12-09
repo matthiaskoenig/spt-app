@@ -92,4 +92,26 @@ describe('data bundle', () => {
       expect(figure.caption).not.toMatch(/\\[a-z]+/)
     }
   })
+
+  it('has the model prediction on the liver sections of every dose', () => {
+    const { videos, time_course, overview_figure, mapping_figure } = manifest.sections
+    expect(videos[0]?.dose_mg).toBeNull()
+    const doses = videos.slice(1).map((video) => video.dose_mg)
+    expect(doses).toEqual([0, 89, 158, 281, 375, 500])
+    const figureIds = new Set(manifest.figures.map((figure) => figure.id))
+    expect(figureIds.has(overview_figure as string)).toBe(true)
+    expect(figureIds.has(mapping_figure as string)).toBe(true)
+    for (const video of videos) {
+      expectFile(video.media.video)
+      expectFile(video.media.image)
+      expect(figureIds.has(video.figure as string), video.id).toBe(true)
+      const times = video.media.frame_times
+      expect(times[0]).toBe(0)
+      expect(times[times.length - 1]).toBe(86400)
+      for (let i = 1; i < times.length; i++) {
+        expect(times[i]).toBeGreaterThanOrEqual(times[i - 1] as number)
+      }
+    }
+    expectFile(time_course.image)
+  })
 })

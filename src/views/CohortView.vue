@@ -347,7 +347,7 @@ function selectRun(run: SimulationRun): void {
 <style scoped>
 .toolbar {
   position: sticky;
-  top: 3.6rem;
+  top: var(--topbar-height);
   z-index: 3;
   margin-bottom: 1.25rem;
   padding: 0.6rem 1rem;

@@ -12,8 +12,8 @@ bioRxiv 2024.03.26.586870; doi: [10.1101/2024.03.26.586870](https://doi.org/10.1
 The app is a static Vue 3 single-page application hosted on GitHub Pages. It
 needs no server: all results are bundled under `public/data`.
 
-- **Overview**: necrosis after 24 h for all 7 zonation patterns and 8 doses,
-  per-pattern summary and the model overview figure.
+- **Overview**: key figures, necrosis after 24 h for all 7 zonation patterns and
+  8 doses and a per-pattern summary.
 - **Simulations**: any of the 56 simulations as a lobule video with
   frame-accurate controls. Lobule time courses and periportal-perivenous profiles
   follow the video time; clicking a time course moves the video there.
@@ -21,6 +21,8 @@ needs no server: all results are bundled under `public/data`.
   any time point and side-by-side videos of all patterns per dose.
 - **Convergence**: the six mesh resolutions with videos, time courses,
   differences from the finest mesh and spatial profiles.
+- **Liver sections**: the model prediction of necrosis on the APAP mouse liver
+  sections over 24 h, for one animal per dose and all doses side by side.
 - **Figures**: all main and supplementary manuscript figures with captions.
 
 ## Run locally

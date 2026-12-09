@@ -113,7 +113,36 @@ export interface Manifest {
     analysis_figures: { id: string; title: string; image: string; size: [number, number] }[]
   }
   figures: ManuscriptFigure[]
-  provenance: Record<string, unknown>
+  sections: Sections
+  provenance: Provenance
+}
+
+export interface Provenance {
+  results: string
+  catalog_sha256: string
+  analysis_generations: Record<string, string>
+  manuscript_revision: string | null
+  porous_media_revision: string | null
+}
+
+/** Model prediction of necrosis mapped onto the APAP mouse liver sections. */
+export interface SectionVideo {
+  id: string
+  label: string
+  /** APAP dose in mg/kg; null for the video of all doses. */
+  dose_mg: number | null
+  /** Animal whose section is shown. */
+  animal: string | null
+  /** Manuscript figure with the same section(s). */
+  figure: string | null
+  media: MediaAssets
+}
+
+export interface Sections {
+  videos: SectionVideo[]
+  time_course: { image: string; size: [number, number] }
+  overview_figure: string | null
+  mapping_figure: string | null
 }
 
 export type Values = (number | null)[]

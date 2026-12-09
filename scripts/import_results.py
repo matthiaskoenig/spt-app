@@ -4,7 +4,9 @@ The web app is a static site: everything it shows is prepared here once and
 committed under ``public/data``. The script reads
 
 * the porous_media SPT results directory (run catalogue, quantitative analysis,
-  per-cell caches and the active generation of every artifact),
+  per-cell caches, the active generation of every artifact and, under
+  ``image_analysis/analysis``, the model prediction mapped onto the APAP mouse
+  liver sections),
 * the output root of ``research.spt.plot_geometry`` with the rendered videos and
   time-course figures (``--media``), and
 * the manuscript sources for the final figures and their captions.
@@ -17,7 +19,7 @@ of a porous_media checkout, for example::
 
     PYTHONPATH=../porous_media ../porous_media/.venv/bin/python \\
         scripts/import_results.py \\
-        --results /data/koeniglab/spt/2026-11-12/results \\
+        --results /data/koeniglab/spt/2026-11-24/results \\
         --media /datam2/tmp/spt-app-media \\
         --manuscript ../manuscript/SPT_2024_Elsevier
 
@@ -116,6 +118,11 @@ PROFILE_BINS = 20
 IMAGE_WIDTH = 1600
 FIGURE_WIDTH = 3200
 THUMB_WIDTH = 640
+# Model prediction mapped onto the mouse liver sections (image_analysis):
+# one frame every 10 simulated minutes up to 24 h, then the last frame is held.
+SECTION_STEP_S = 600.0
+SECTION_END_S = 86400.0
+SECTION_VIDEO = re.compile(r"SPT_video_(?P<dose>\d{3})mg_(?P<animal>m\d+)\.mp4")
 
 
 @dataclass(frozen=True)
@@ -414,6 +421,113 @@ def import_media(source: Path, target_dir: Path, name: str, out: Path) -> dict:
         "title": provenance.get("title"),
         "sector_labels": provenance.get("sector_labels", []),
         "source_sha256": sha256(source / "timecourse.mp4"),
+    }
+
+
+# ----------------------------------------------------------------- sections
+
+
+def section_frame_times(frames: int) -> list[float]:
+    """Simulated time of every frame of a section video."""
+    steps = int(SECTION_END_S / SECTION_STEP_S)
+    if frames <= steps:
+        raise ValueError(f"Section video with {frames} frames does not reach 24 h")
+    return [min(index * SECTION_STEP_S, SECTION_END_S) for index in range(frames)]
+
+
+def import_section_video(source: Path, name: str, title: str, out: Path) -> dict:
+    """Convert one section video and keep its last frame (24 h) as poster."""
+    target = out / "media" / "sections"
+    video = convert_video(source, target / f"{name}.mp4")
+    target.mkdir(parents=True, exist_ok=True)
+    run_ffmpeg(
+        "-sseof",
+        "-0.5",
+        "-i",
+        str(source),
+        "-frames:v",
+        "1",
+        "-vf",
+        f"scale='min({IMAGE_WIDTH},iw)':-2:flags=lanczos",
+        "-c:v",
+        "libwebp",
+        "-quality",
+        "90",
+        str(target / f"{name}.webp"),
+    )
+    image = probe(target / f"{name}.webp")
+    return {
+        "video": f"media/sections/{name}.mp4",
+        "image": f"media/sections/{name}.webp",
+        "video_size": [video["width"], video["height"]],
+        "image_size": [image["width"], image["height"]],
+        "fps": int(video["rate"].split("/")[0]) // int(video["rate"].split("/")[1]),
+        "frame_times": section_frame_times(video["frames"]),
+        "ranges": {},
+        "title": title,
+        "sector_labels": [],
+        "source_sha256": sha256(source),
+    }
+
+
+def import_sections(results: Path, figures: list[dict], out: Path) -> dict:
+    """Model prediction of necrosis on the APAP mouse liver sections."""
+    source = results / "image_analysis" / "analysis"
+    by_id = {figure["id"]: figure for figure in figures}
+
+    def figure_id(suffix: str) -> str | None:
+        return next((key for key in by_id if key.endswith(suffix)), None)
+
+    videos = [
+        {
+            "id": "all",
+            "label": "All doses",
+            "dose_mg": None,
+            "animal": None,
+            "figure": figure_id("_necrosis_simulation"),
+            "media": import_section_video(
+                source / "SPT_video_all_doses.mp4",
+                "all-doses",
+                "Model prediction on the sections of all doses",
+                out,
+            ),
+        }
+    ]
+    for path in sorted(source.glob("SPT_video_*mg_*.mp4")):
+        match = SECTION_VIDEO.fullmatch(path.name)
+        if not match:
+            raise ValueError(f"Unexpected section video {path.name}")
+        dose = int(match["dose"])
+        animal = match["animal"]
+        log(f"section video {dose} mg/kg {animal}")
+        videos.append(
+            {
+                "id": f"{dose:03d}mg",
+                "label": f"{dose} mg/kg",
+                "dose_mg": dose,
+                "animal": animal,
+                "figure": figure_id(f"_necrosis_{dose:03d}mg"),
+                "media": import_section_video(
+                    path,
+                    f"{dose:03d}mg-{animal}",
+                    f"Model prediction on the section of {animal} at {dose} mg/kg",
+                    out,
+                ),
+            }
+        )
+    image = convert_image(
+        source / "SPT_time_course.png",
+        out / "media" / "sections" / "time-course.webp",
+        FIGURE_WIDTH,
+    )
+    return {
+        "videos": videos,
+        "time_course": {
+            "image": "media/sections/time-course.webp",
+            "size": [image["width"], image["height"]],
+        },
+        "overview_figure": figure_id("_necrosis_simulation"),
+        "mapping_figure": figure_id("_dose_mapping"),
     }
 
 
@@ -825,6 +939,7 @@ def main(argv: list[str] | None = None) -> int:
         simulations = import_simulations(args.results, args.media, runs, staging)
         convergence = import_convergence(args.results, args.media, runs, staging)
         figures = import_figures(args.manuscript, staging)
+        sections = import_sections(args.results, figures, staging)
         manifest = {
             "version": 1,
             "generated": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -839,6 +954,7 @@ def main(argv: list[str] | None = None) -> int:
             "simulations": simulations,
             "convergence": convergence,
             "figures": figures,
+            "sections": sections,
             "provenance": {
                 "results": args.results.name
                 if args.results.name != "results"

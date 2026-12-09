@@ -26,6 +26,12 @@ export const router = createRouter({
       meta: { title: 'Mesh convergence' },
     },
     {
+      path: '/sections',
+      name: 'sections',
+      component: () => import('./views/SectionsView.vue'),
+      meta: { title: 'Liver sections' },
+    },
+    {
       path: '/figures/:id?',
       name: 'figures',
       component: () => import('./views/FiguresView.vue'),

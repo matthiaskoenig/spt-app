@@ -16,7 +16,7 @@ npm run build         # type check and build dist/
 
 | Path | Contents |
 | --- | --- |
-| `src/views/` | One view per route: overview, simulations, patterns & doses, convergence, figures |
+| `src/views/` | One view per route: overview, simulations, patterns & doses, convergence, liver sections, figures |
 | `src/components/` | Video player, Plotly wrapper, pattern-dose matrix, pattern icon |
 | `src/lib/` | Data loading, types of the data bundle, chart builders, palette, formatting |
 | `tests/` | Unit tests and integrity tests of `public/data` |
@@ -39,12 +39,12 @@ renderer.
 
 | File | Contents |
 | --- | --- |
-| `manifest.json` | Manuscript metadata, readouts, patterns, doses, every run with endpoints and media, convergence meshes, figures with captions, provenance |
+| `manifest.json` | Manuscript metadata, readouts, patterns, doses, every run with endpoints and media, convergence meshes, liver section videos, figures with captions, provenance |
 | `simulations/runs/simNNN.json` | Native lobule means and SDs, hourly spatial profiles |
 | `simulations/cohort.json` | All 56 time courses resampled every 10 min |
 | `convergence/runs/*.json` | As above for each mesh |
 | `convergence/differences.json` | Differences of lobule means and profile RMSE from the finest mesh |
-| `media/` | H.264 videos (200 frames, 12 fps, fast start) and WebP snapshot figures |
+| `media/` | H.264 videos (200 frames, 12 fps, fast start) and WebP snapshot figures; `media/sections/` holds the liver section videos (one frame per 10 simulated minutes, last frame held) with their 24 h frames |
 | `figures/` | Manuscript figures as WebP |
 
 Lobule means and SDs are volume weighted, from the per-run numeric cache of the
@@ -94,7 +94,8 @@ completed SPT analysis, the manuscript sources and FFmpeg.
    generation of every artifact, checks frame counts against the rendered frame
    times and writes into a staging folder that replaces `public/data` only when
    everything succeeded. Figure numbers and captions are read from
-   `spt_manuscript.tex`.
+   `spt_manuscript.tex`. The liver section videos and the time course figure
+   come from `image_analysis/analysis` of the results folder.
 
 3. Run `npm run check`, look at the app with `npm run dev` and commit
    `public/data` together with any code changes.
