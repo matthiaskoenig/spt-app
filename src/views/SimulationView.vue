@@ -8,7 +8,7 @@ import PlotlyChart from '@/components/PlotlyChart.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import { profileColumns, timecourseColumns, type ProfileInput } from '@/lib/charts'
 import { dataUrl, loadSimulation, useAsync } from '@/lib/data'
-import { formatCount, formatField, formatHours, scientific, toDisplay } from '@/lib/format'
+import { formatCount, formatField, formatHours, toDisplay } from '@/lib/format'
 import { chrome, patternColor, theme } from '@/lib/palette'
 import { nearestIndex } from '@/lib/series'
 import { fieldInfo, patternOf, simulationRun, useManifest } from '@/lib/store'
@@ -26,7 +26,6 @@ const runId = computed(() => {
 const run = computed(() => simulationRun(manifest, runId.value) as SimulationRun)
 const pattern = computed(() => patternOf(manifest, run.value.pattern))
 const dose = computed(() => manifest.simulations.doses[run.value.dose])
-const flux = computed(() => (dose.value ? scientific(dose.value.flux) : undefined))
 const color = computed(() => patternColor(run.value.pattern, theme.value))
 
 const { data: runData, error } = useAsync(() => loadSimulation(runId.value))
@@ -222,9 +221,7 @@ const toxicField = fieldInfo(manifest, 'rr_(T)')
             <h2>{{ pattern.letter }} · {{ pattern.label }} · {{ dose?.label }}</h2>
             <p class="muted small">
               <code>{{ run.id }}</code> · substrate inflow
-              <template v-if="flux">
-                {{ flux.mantissa }}·10<sup>{{ flux.exponent }}</sup> {{ dose?.flux_unit }}
-              </template>
+              <template v-if="dose">{{ dose.inflow }} {{ dose.inflow_unit }}</template>
             </p>
           </div>
         </div>

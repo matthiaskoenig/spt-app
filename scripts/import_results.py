@@ -100,17 +100,11 @@ PATTERNS = [
     (5, "F", "random", "Random"),
     (6, "G", "cyp2e1", "CYP2E1"),
 ]
-# Substrate fluxes vS0 to vS7 at the inflow boundary (manuscript, Appendix).
-DOSE_FLUX = [
-    1.60747e-09,
-    7.58061e-06,
-    1.41387e-05,
-    2.51064e-05,
-    4.15705e-05,
-    5.37477e-05,
-    6.33526e-05,
-    7.12447e-05,
-]
+# Substrate concentration prescribed at the periportal inflow, in mM, for the
+# doses D1 to D8. The FEBio template sets it as the effective concentration of
+# the solute (PrescribedEffectiveConcentration1); the catalogue records the
+# values without a unit, and the lobule mean of S stays just below them.
+DOSE_INFLOW_MM = [0.01, 0.05, 0.1, 0.2, 0.4, 0.6, 0.8, 1.0]
 NECROSIS_ONSET = 0.01
 COHORT_STEP_S = 600.0
 PROFILE_STEP_S = 3600.0
@@ -743,8 +737,8 @@ def import_simulations(results: Path, media: Path, runs: list[Run], out: Path) -
         for key, letter, source, label in PATTERNS
     ]
     doses = [
-        {"key": key, "label": f"D{key + 1}", "flux": flux, "flux_unit": "mol/s/m²"}
-        for key, flux in enumerate(DOSE_FLUX)
+        {"key": key, "label": f"D{key + 1}", "inflow": inflow, "inflow_unit": "mM"}
+        for key, inflow in enumerate(DOSE_INFLOW_MM)
     ]
     return {
         "patterns": patterns,
@@ -872,7 +866,9 @@ def import_convergence(results: Path, media: Path, runs: list[Run], out: Path) -
             }
         )
     return {
-        "condition": {"pattern": 2, "dose": 4},
+        # Sharp perivenous (pattern 2) at D6: the convergence run on the standard
+        # mesh (12500, 1680 elements per sixth) reproduces sim022 to six digits.
+        "condition": {"pattern": 2, "dose": 5},
         "runs": entries,
         "combinations": mixed,
         "reference_run": json.loads(

@@ -57,8 +57,8 @@ export interface Pattern {
 export interface Dose {
   key: number
   label: string
-  flux: number
-  flux_unit: string
+  inflow: number
+  inflow_unit: string
 }
 
 export interface Combination {
