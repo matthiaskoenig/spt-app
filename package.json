@@ -1,6 +1,6 @@
 {
   "name": "spt-app",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Interactive results of the SPT liver model: zonation, drug-induced liver injury and mesh convergence",
   "license": "MIT",
