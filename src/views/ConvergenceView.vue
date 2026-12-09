@@ -80,7 +80,7 @@ const timecourses = computed(() => {
       width: mesh.id === study.reference_run ? 2.5 : 1.75,
     })),
     field.value,
-    { band: false, cursor: simTime.value, height: 380, legend: true },
+    { band: false, cursor: simTime.value, height: 300, legend: false },
   )
 })
 
@@ -103,7 +103,8 @@ const relative = computed(() => {
       } as Data
     })
   const layout = baseLayout({
-    height: 340,
+    height: 300,
+    showlegend: false,
     hovermode: 'closest',
     xaxis: { ...axisStyle(), title: { text: 'Time [h]' }, range: [0, 24], dtick: 4 },
     yaxis: {
@@ -117,7 +118,8 @@ const relative = computed(() => {
   return { data, layout }
 })
 
-const profileHour = ref(24)
+/** Hourly profile nearest to the video time. */
+const profileHour = computed(() => Math.round(simTime.value / 3600))
 const profiles = computed(() => {
   if (!loaded.value.length) return undefined
   const t = profileHour.value * 3600
@@ -134,7 +136,7 @@ const profiles = computed(() => {
       }
     }),
     field.value,
-    { height: 340, legend: true },
+    { height: 300, legend: false },
   )
 })
 
@@ -261,6 +263,7 @@ const comparisonEnd = computed(() => {
       <VideoPlayer
         v-if="video"
         ref="player"
+        max-height="15rem"
         :media="video.media"
         :label="`Convergence video: ${video.label}`"
         @time="simTime = $event"
@@ -268,6 +271,14 @@ const comparisonEnd = computed(() => {
     </section>
 
     <p v-if="error" class="notice">Could not load the convergence results: {{ error.message }}</p>
+
+    <ul class="legend" aria-label="Mesh colors">
+      <li v-for="row in rows" :key="row.mesh.id">
+        <span class="mesh__line" :style="{ background: row.color }"></span>
+        {{ row.mesh.mesh }}<span v-if="row.reference" class="muted"> (reference)</span>
+      </li>
+      <li class="muted">Relative difference: |mean - reference| / reference at matched times</li>
+    </ul>
 
     <div class="charts">
       <section class="panel">
@@ -282,7 +293,7 @@ const comparisonEnd = computed(() => {
         <p v-else class="loading">Loading…</p>
       </section>
       <section class="panel">
-        <h2>Difference from {{ reference?.mesh }}</h2>
+        <h2>Relative difference from {{ reference?.mesh }}</h2>
         <PlotlyChart
           v-if="relative"
           :data="relative.data"
@@ -290,26 +301,10 @@ const comparisonEnd = computed(() => {
           :label="`Relative difference of ${field.label} from the finest mesh`"
           @click="onChartClick"
         />
-        <p class="small muted">
-          Absolute relative difference of the lobule means at matched times; undefined where the
-          reference is zero.
-        </p>
       </section>
       <section class="panel">
         <div class="panel__header">
           <h2>Spatial profile at {{ profileHour }} h</h2>
-          <label class="field-label">
-            Time
-            <input
-              v-model.number="profileHour"
-              name="profile-hour"
-              type="range"
-              min="0"
-              max="24"
-              step="1"
-            />
-            <span class="hour">{{ profileHour }} h</span>
-          </label>
         </div>
         <PlotlyChart
           v-if="profiles"
@@ -359,20 +354,34 @@ const comparisonEnd = computed(() => {
   height: 3px;
   border-radius: 2px;
 }
+.legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: var(--gap) 0 0.5rem;
+  padding: 0;
+  font-size: 0.8125rem;
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.legend li.muted {
+  margin-left: auto;
+}
 .charts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem;
-  margin-top: 1.25rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
   align-items: start;
+}
+.charts .analysis {
+  grid-column: 1 / -1;
 }
 .charts .panel + .panel {
   margin-top: 0;
-}
-.hour {
-  font-variant-numeric: tabular-nums;
-  min-width: 2.5rem;
-  color: var(--text-primary);
 }
 .analysis summary {
   cursor: pointer;

@@ -145,7 +145,7 @@ const response = computed(() => {
       rangemode: 'tozero',
       exponentformat: 'power',
     },
-    legend: { orientation: 'h', x: 0, y: -0.2, yanchor: 'top' },
+    legend: { orientation: 'h', x: 0, y: -0.3, yanchor: 'top' },
     margin: { l: 60, r: 8, t: 30, b: 48 },
   })
   const finite = Object.values(values).filter((v): v is number => v !== null)
@@ -337,7 +337,7 @@ function selectRun(run: SimulationRun): void {
       <VideoPlayer
         v-if="combination"
         :media="combination.media"
-        :autoplay="false"
+        max-height="15rem"
         :label="`All zonation patterns at ${doses[combinationDose]?.label}`"
       />
     </section>

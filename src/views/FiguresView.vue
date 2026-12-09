@@ -34,8 +34,11 @@ function open(figure: ManuscriptFigure): void {
   void router.push({ name: 'figures', params: { id: figure.id } })
 }
 
+/** Back to where the figure was opened from (gallery or another page), else the gallery. */
 function close(): void {
-  void router.push({ name: 'figures' })
+  const state = window.history.state as { back?: string | null } | null
+  if (state?.back) router.back()
+  else void router.push({ name: 'figures' })
 }
 
 function step(offset: number): void {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import VideoPlayer from '@/components/VideoPlayer.vue'
@@ -27,12 +27,24 @@ function figure(id: string | null) {
 }
 
 const selectedFigure = computed(() => figure(selected.value.figure))
+const figurePanel = ref<HTMLElement>()
+
+/** Scroll the figure of the selected dose into view below the sticky bars. */
+function showFigure(): void {
+  const element = figurePanel.value
+  if (!element) return
+  const offset = 112
+  window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY - offset })
+}
 const overviewFigure = figure(sections.overview_figure)
 const mappingFigure = figure(sections.mapping_figure)
 // Every animal of a dose: one supplementary figure per dose.
 const doseFigures = doses
   .map((video) => figure(video.figure))
   .filter((item): item is NonNullable<typeof item> => item !== null)
+const manuscriptFigures = [overviewFigure, mappingFigure, ...doseFigures].filter(
+  (item): item is NonNullable<typeof item> => item !== null,
+)
 const doseRange = computed(() => {
   const values = doses.map((video) => video.dose_mg as number)
   return `${Math.min(...values)} to ${Math.max(...values)} mg/kg`
@@ -95,17 +107,19 @@ const legend = [
     <section class="panel">
       <div class="panel__header">
         <h2>Model prediction: {{ title }}</h2>
-        <RouterLink
+        <button
           v-if="selectedFigure"
-          class="button"
-          :to="{ name: 'figures', params: { id: selectedFigure.id } }"
+          type="button"
+          class="button button--primary"
+          @click="showFigure"
         >
-          {{ selected.dose_mg === null ? 'Measured and simulated' : 'All animals' }} · Fig.
-          {{ selectedFigure.number }}
-        </RouterLink>
+          {{ selected.dose_mg === null ? 'Measured and simulated' : 'Every animal' }} · Fig.
+          {{ selectedFigure.number }} ↓
+        </button>
       </div>
       <VideoPlayer
         :key="selected.id"
+        max-height="calc(100vh - 25rem)"
         :media="selected.media"
         :label="selected.media.title ?? title"
       />
@@ -118,6 +132,41 @@ const legend = [
           </span>
         </li>
       </ul>
+    </section>
+
+    <section v-if="selectedFigure" ref="figurePanel" class="panel figure-panel">
+      <div class="panel__header">
+        <h2>
+          <span class="figure-panel__number">Fig. {{ selectedFigure.number }}</span>
+          {{ selectedFigure.title }}
+        </h2>
+        <RouterLink
+          class="button button--primary"
+          :to="{ name: 'figures', params: { id: selectedFigure.id } }"
+        >
+          Open full size
+        </RouterLink>
+      </div>
+      <p class="small muted">
+        {{
+          selected.dose_mg === null
+            ? 'Image analysis and model prediction for one animal per dose, necrotic share per region and over time.'
+            : `Every animal at ${selected.label}: H&E, CYP2E1, image analysis and model prediction, as whole sections and the 1 mm field in the box.`
+        }}
+      </p>
+      <RouterLink
+        class="figure-panel__image"
+        :to="{ name: 'figures', params: { id: selectedFigure.id } }"
+        :aria-label="`Open Fig. ${selectedFigure.number} full size`"
+      >
+        <img
+          :src="dataUrl(selectedFigure.image)"
+          :width="selectedFigure.size[0]"
+          :height="selectedFigure.size[1]"
+          :alt="`Fig. ${selectedFigure.number}: ${selectedFigure.title}`"
+          loading="lazy"
+        />
+      </RouterLink>
     </section>
 
     <section class="panel">
@@ -172,23 +221,15 @@ const legend = [
           <h2>In the manuscript</h2>
         </div>
         <ul class="links">
-          <li v-if="overviewFigure">
-            <RouterLink :to="{ name: 'figures', params: { id: overviewFigure.id } }">
-              Fig. {{ overviewFigure.number }}
+          <li v-for="item in manuscriptFigures" :key="item.id">
+            <RouterLink
+              class="fig-link"
+              :class="{ 'fig-link--active': item.id === selectedFigure?.id }"
+              :to="{ name: 'figures', params: { id: item.id } }"
+            >
+              <span class="fig-link__number">Fig. {{ item.number }}</span>
+              <span class="fig-link__title">{{ item.title }}</span>
             </RouterLink>
-            <span class="muted"> - {{ overviewFigure.title }}</span>
-          </li>
-          <li v-if="mappingFigure">
-            <RouterLink :to="{ name: 'figures', params: { id: mappingFigure.id } }">
-              Fig. {{ mappingFigure.number }}
-            </RouterLink>
-            <span class="muted"> - {{ mappingFigure.title }}</span>
-          </li>
-          <li v-for="item in doseFigures" :key="item.id">
-            <RouterLink :to="{ name: 'figures', params: { id: item.id } }">
-              Fig. {{ item.number }}
-            </RouterLink>
-            <span class="muted"> - {{ item.title }}</span>
           </li>
         </ul>
         <p class="small muted">
@@ -241,7 +282,7 @@ const legend = [
 }
 .posters {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: 0.75rem;
 }
 .poster {
@@ -277,6 +318,36 @@ const legend = [
   padding: 0 0.6rem 0.45rem;
   font-size: 0.8125rem;
 }
+.figure-panel {
+  margin-top: var(--gap);
+}
+.figure-panel h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.figure-panel__number {
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.figure-panel__image {
+  display: block;
+  cursor: zoom-in;
+}
+.figure-panel__image img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 12rem);
+  height: auto;
+  margin: 0 auto;
+  background: #fff;
+  border-radius: var(--radius-small);
+}
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -296,11 +367,37 @@ const legend = [
   margin-bottom: 0.5rem;
 }
 .links {
+  list-style: none;
   margin: 0 0 0.75rem;
-  padding-left: 1.1rem;
+  padding: 0;
   display: grid;
   gap: 0.35rem;
+}
+.fig-link {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  color: var(--text-primary);
+  text-decoration: none;
   font-size: 0.875rem;
+}
+.fig-link:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.fig-link--active {
+  border-color: var(--accent);
+}
+.fig-link__number {
+  flex: none;
+  min-width: 3.6rem;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--accent);
 }
 @media (max-width: 1100px) {
   .grid {

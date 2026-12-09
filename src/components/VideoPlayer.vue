@@ -11,9 +11,16 @@ import type { MediaAssets } from '@/lib/types'
  * the simulation time of the frame on screen, so charts can follow playback.
  */
 const props = withDefaults(
-  defineProps<{ media: MediaAssets; label: string; autoplay?: boolean }>(),
+  defineProps<{
+    media: MediaAssets
+    label: string
+    autoplay?: boolean
+    /** Largest height of the video (CSS length); the player narrows to keep its aspect. */
+    maxHeight?: string
+  }>(),
   {
     autoplay: true,
+    maxHeight: undefined,
   },
 )
 const emit = defineEmits<{ time: [seconds: number] }>()
@@ -169,7 +176,17 @@ defineExpose({ seek })
 </script>
 
 <template>
-  <div ref="container" class="player" tabindex="-1" @keydown="onKey">
+  <div
+    ref="container"
+    class="player"
+    tabindex="-1"
+    :style="
+      maxHeight
+        ? { maxWidth: `calc(${maxHeight} * ${media.video_size[0] / media.video_size[1]})` }
+        : undefined
+    "
+    @keydown="onKey"
+  >
     <div
       class="player__frame"
       :style="{ aspectRatio: `${media.video_size[0]} / ${media.video_size[1]}` }"
@@ -275,6 +292,7 @@ defineExpose({ seek })
 
 <style scoped>
 .player {
+  margin: 0 auto;
   background: #ffffff;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -282,6 +300,7 @@ defineExpose({ seek })
   outline: none;
 }
 .player:fullscreen {
+  max-width: none !important;
   display: flex;
   flex-direction: column;
   justify-content: center;

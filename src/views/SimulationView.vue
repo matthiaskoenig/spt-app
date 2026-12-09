@@ -6,7 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import PatternDoseMatrix from '@/components/PatternDoseMatrix.vue'
 import PlotlyChart from '@/components/PlotlyChart.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
-import { profileChart, stackedFields, type ProfileInput } from '@/lib/charts'
+import { profileColumns, timecourseColumns, type ProfileInput } from '@/lib/charts'
 import { dataUrl, loadSimulation, useAsync } from '@/lib/data'
 import { formatCount, formatField, formatHours, scientific, toDisplay } from '@/lib/format'
 import { chrome, patternColor, theme } from '@/lib/palette'
@@ -93,7 +93,7 @@ function onChartClick(event: PlotMouseEvent): void {
 const timecourse = computed(() => {
   const data = runData.value
   if (!data || data.id !== runId.value) return undefined
-  return stackedFields(
+  return timecourseColumns(
     {
       id: run.value.id,
       name: run.value.id,
@@ -106,72 +106,58 @@ const timecourse = computed(() => {
   )
 })
 
-// ------------------------------------------------------------- spatial profile
-
-const fieldKeys = manifest.fields.map((field) => field.key)
-const profileFieldId = computed<FieldId>(() => {
-  const key = route.query.field
-  const match = manifest.fields.find((field) => field.key === key)
-  return match?.id ?? 'rr_(T)'
-})
-const profileField = computed(() => fieldInfo(manifest, profileFieldId.value))
-function setProfileField(key: string): void {
-  void router.replace({ query: { ...route.query, field: key } })
-}
+// ------------------------------------------------------------- spatial profiles
 
 const profileIndex = computed(() => {
   const data = runData.value
   if (!data) return 0
   return Math.max(nearestIndex(data.profiles.times, simTime.value), 0)
 })
+const profileHours = computed(() => formatHours(runData.value?.profiles.times[profileIndex.value]))
 
-const profile = computed(() => {
+/** Every readout: earlier hourly profiles in grey and the current one with ±SD. */
+const profiles = computed(() => {
   const data = runData.value
   if (!data || data.id !== runId.value) return undefined
-  const stats = data.profiles.fields[profileFieldId.value]
   const index = profileIndex.value
-  // Fixed y-range over the whole history, so profiles stay comparable while playing.
-  let top = 0
-  stats.mean.forEach((row, i) =>
-    row.forEach((mean, j) => {
-      if (mean !== null) top = Math.max(top, mean + (stats.std[i]?.[j] ?? 0))
-    }),
-  )
-  top = top || 1
-  const factor = profileFieldId.value === 'rr_necrosis' ? 100 : 1
-  const history: ProfileInput[] = stats.mean.slice(0, index).map((mean, i) => ({
-    id: `h${i}`,
-    name: i === 0 ? 'Earlier hours' : `${data.profiles.times[i]}`,
-    color: chrome.value.axis,
-    position: data.profiles.position,
-    mean,
-    width: 1,
-    showLegend: i === 0,
-    hover: false,
-  }))
-  return profileChart(
-    [
-      ...history,
-      {
-        id: 'current',
-        name: `${formatHours(data.profiles.times[index])} (mean ± SD)`,
-        color: color.value,
-        position: data.profiles.position,
-        mean: stats.mean[index] ?? [],
-        std: stats.std[index] ?? [],
-        width: 2.5,
-      },
-    ],
-    profileField.value,
-    {
-      yRange: [
-        0,
-        Math.min(top * factor, profileFieldId.value === 'rr_necrosis' ? 100 : Infinity) * 1.05,
+  const entries = new Map<FieldId, { profiles: ProfileInput[]; yRange: [number, number] }>()
+  for (const field of manifest.fields) {
+    const stats = data.profiles.fields[field.id]
+    // Fixed y-range over the whole history, so profiles stay comparable while playing.
+    let top = 0
+    stats.mean.forEach((row, i) =>
+      row.forEach((mean, j) => {
+        if (mean !== null) top = Math.max(top, mean + (stats.std[i]?.[j] ?? 0))
+      }),
+    )
+    const factor = field.id === 'rr_necrosis' ? 100 : 1
+    const ceiling = field.id === 'rr_necrosis' ? 100 : Infinity
+    const history: ProfileInput[] = stats.mean.slice(0, index).map((mean, i) => ({
+      id: `h${i}`,
+      name: `${data.profiles.times[i]}`,
+      color: chrome.value.axis,
+      position: data.profiles.position,
+      mean,
+      width: 1,
+      hover: false,
+    }))
+    entries.set(field.id, {
+      profiles: [
+        ...history,
+        {
+          id: 'current',
+          name: `${formatHours(data.profiles.times[index])}`,
+          color: color.value,
+          position: data.profiles.position,
+          mean: stats.mean[index] ?? [],
+          std: stats.std[index] ?? [],
+          width: 2.25,
+        },
       ],
-      legend: true,
-      height: 360,
-    },
-  )
+      yRange: [0, Math.min((top || 1) * factor, ceiling) * 1.05],
+    })
+  }
+  return profileColumns(entries, manifest.fields)
 })
 
 const endpointRows = computed(() =>
@@ -191,6 +177,7 @@ const endpointRows = computed(() =>
   })),
 )
 const necrosisNow = computed(() => toDisplay('rr_necrosis', run.value.final.rr_necrosis))
+const toxicField = fieldInfo(manifest, 'rr_(T)')
 </script>
 
 <template>
@@ -238,7 +225,6 @@ const necrosisNow = computed(() => toDisplay('rr_necrosis', run.value.final.rr_n
               <template v-if="flux">
                 {{ flux.mantissa }}·10<sup>{{ flux.exponent }}</sup> {{ dose?.flux_unit }}
               </template>
-              · {{ formatCount(run.num_cells_lobule) }} cells per lobule
             </p>
           </div>
         </div>
@@ -246,6 +232,45 @@ const necrosisNow = computed(() => toDisplay('rr_necrosis', run.value.final.rr_n
           The solver stopped at {{ formatHours(run.tend_s, 2) }}; values are shown to the actual end
           without extrapolation.
         </p>
+        <div class="facts">
+          <div class="kpi">
+            <p class="kpi__label">Necrosis at end</p>
+            <p class="kpi__value">
+              {{ necrosisNow === null ? '-' : necrosisNow.toFixed(1) }} <small>%</small>
+            </p>
+          </div>
+          <div class="kpi">
+            <p class="kpi__label">Necrosis onset</p>
+            <p class="kpi__value">
+              {{ run.necrosis_onset_s === null ? 'none' : formatHours(run.necrosis_onset_s) }}
+            </p>
+          </div>
+          <div class="kpi">
+            <p class="kpi__label">Peak toxic compound</p>
+            <p class="kpi__value">{{ formatField(toxicField, run.peak['rr_(T)']) }}</p>
+          </div>
+          <div class="kpi">
+            <p class="kpi__label">Cells per lobule</p>
+            <p class="kpi__value">{{ formatCount(run.num_cells_lobule) }}</p>
+          </div>
+        </div>
+        <p class="small muted">
+          Necrosis onset: first output time with
+          {{ manifest.settings.necrosis_onset * 100 }} % of the lobule volume necrotic.
+        </p>
+      </section>
+    </div>
+
+    <div class="playback">
+      <section class="panel video">
+        <VideoPlayer
+          ref="player"
+          :media="run.media"
+          :label="`Lobule time course of ${run.id}: ${pattern.label}, ${dose?.label}`"
+          @time="simTime = $event"
+        />
+      </section>
+      <section class="panel">
         <div class="table-scroll">
           <table class="data">
             <thead>
@@ -266,70 +291,44 @@ const necrosisNow = computed(() => toDisplay('rr_necrosis', run.value.final.rr_n
             </tbody>
           </table>
         </div>
-        <p class="small muted info__onset">
-          Necrosis onset ({{ manifest.settings.necrosis_onset * 100 }} % of volume):
-          <strong>{{ formatHours(run.necrosis_onset_s) }}</strong>
-          <template v-if="necrosisNow !== null">
-            · final necrosis {{ necrosisNow.toFixed(1) }} %</template
-          >
-        </p>
       </section>
     </div>
 
-    <section class="panel video">
-      <VideoPlayer
-        ref="player"
-        :media="run.media"
-        :label="`Lobule time course of ${run.id}: ${pattern.label}, ${dose?.label}`"
-        @time="simTime = $event"
-      />
-    </section>
-
     <p v-if="error" class="notice">Could not load the numerical results: {{ error.message }}</p>
 
-    <div class="charts">
-      <section class="panel">
-        <div class="panel__header">
-          <h2>Lobule time courses</h2>
-          <span class="small muted">Volume-weighted mean ± SD over the lobule</span>
-        </div>
+    <section class="panel chart-panel">
+      <div class="panel__header">
+        <h2>Lobule time courses</h2>
+        <span class="small muted">Volume-weighted mean ± SD · click a time to jump there</span>
+      </div>
+      <div v-if="timecourse" class="chart-scroll">
         <PlotlyChart
-          v-if="timecourse"
           :data="timecourse.data"
           :layout="timecourse.layout"
           :label="`Time courses of all readouts for ${run.id}`"
           @click="onChartClick"
         />
-        <p v-else class="loading">Loading time courses…</p>
-      </section>
-      <section class="panel">
-        <div class="panel__header">
-          <h2>Spatial profile</h2>
-          <label class="field-label">
-            Readout
-            <select
-              name="profile-field"
-              :value="profileField.key"
-              @change="setProfileField(($event.target as HTMLSelectElement).value)"
-            >
-              <option v-for="(key, index) in fieldKeys" :key="key" :value="key">
-                {{ manifest.fields[index]?.label }}
-              </option>
-            </select>
-          </label>
-        </div>
+      </div>
+      <p v-else class="loading">Loading time courses…</p>
+    </section>
+
+    <section class="panel chart-panel">
+      <div class="panel__header">
+        <h2>Spatial profiles at {{ profileHours }}</h2>
+        <span class="small muted">
+          Periportal (0) to perivenous (1) in {{ manifest.settings.profile_bins }} bins · mean ± SD,
+          earlier hours in grey
+        </span>
+      </div>
+      <div v-if="profiles" class="chart-scroll">
         <PlotlyChart
-          v-if="profile"
-          :data="profile.data"
-          :layout="profile.layout"
-          :label="`Spatial profile of ${profileField.label} for ${run.id}`"
+          :data="profiles.data"
+          :layout="profiles.layout"
+          :label="`Spatial profiles of all readouts for ${run.id} at ${profileHours}`"
         />
-        <p class="small muted">
-          Hourly profiles in {{ manifest.settings.profile_bins }} position bins; the profile nearest
-          to the video time is highlighted, earlier hours in grey.
-        </p>
-      </section>
-    </div>
+      </div>
+      <p v-else class="loading">Loading profiles…</p>
+    </section>
 
     <details class="panel snapshots">
       <summary>Snapshots of all readouts</summary>
@@ -346,21 +345,26 @@ const necrosisNow = computed(() => toDisplay('rr_necrosis', run.value.final.rr_n
 </template>
 
 <style scoped>
-.top {
+.top,
+.playback {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 1.25rem;
-  margin-bottom: 1.25rem;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--gap);
+  margin-bottom: var(--gap);
+  align-items: start;
+}
+.playback {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
 }
 .top .panel + .panel,
-.charts .panel + .panel {
+.playback .panel + .panel {
   margin-top: 0;
 }
 .info__title {
   display: flex;
   gap: 0.75rem;
   align-items: stretch;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
 }
 .info__title h2 {
   margin-bottom: 0.15rem;
@@ -370,8 +374,19 @@ const necrosisNow = computed(() => toDisplay('rr_necrosis', run.value.final.rr_n
   border-radius: 3px;
   flex: none;
 }
-.info__onset {
-  margin-top: 0.75rem;
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+.facts .kpi {
+  background: var(--surface-2);
+  border-color: transparent;
+  padding: 0.55rem 0.75rem;
+}
+.facts .kpi__value {
+  font-size: 1.25rem;
 }
 .notice {
   margin-bottom: 0.75rem;
@@ -384,15 +399,17 @@ const necrosisNow = computed(() => toDisplay('rr_necrosis', run.value.final.rr_n
   border: 0;
   border-radius: 0;
 }
-.charts {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 1.25rem;
-  margin-top: 1.25rem;
-  align-items: start;
+.chart-panel {
+  padding-bottom: 0.25rem;
+}
+.chart-scroll {
+  overflow-x: auto;
+}
+.chart-panel .panel__header {
+  margin-bottom: 0.25rem;
 }
 .snapshots {
-  margin-top: 1.25rem;
+  margin-top: var(--gap);
 }
 .snapshots summary {
   cursor: pointer;
@@ -412,8 +429,14 @@ code {
 }
 @media (max-width: 1100px) {
   .top,
-  .charts {
+  .playback {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  /* Five readouts side by side need room; scroll them on narrow screens. */
+  .chart-scroll > :deep(*) {
+    min-width: 760px;
   }
 }
 </style>
