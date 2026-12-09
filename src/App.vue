@@ -65,9 +65,9 @@ const resources = [
     icon: 'M4 1.8h5.5l3 3v9.4h-8.5zM9.5 1.8v3h3M6 8h4.5M6 10.5h4.5',
   },
   {
-    href: 'https://doi.org/10.5281/zenodo.10933166',
+    href: 'https://doi.org/10.5281/zenodo.25024162',
     label: 'Results (Zenodo)',
-    title: 'Simulation results on Zenodo',
+    title: 'Simulation results 2026-11-24 on Zenodo (doi:10.5281/zenodo.25024162)',
     icon: 'M2 4.5h12v2.5h-12zM3 7v6.5h10v-6.5M6.5 9.5h3',
   },
   {

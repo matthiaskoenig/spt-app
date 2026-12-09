@@ -99,3 +99,29 @@ completed SPT analysis, the manuscript sources and FFmpeg.
 
 3. Run `npm run check`, look at the app with `npm run dev` and commit
    `public/data` together with any code changes.
+
+## Zenodo supplement
+
+The simulation results of the manuscript are archived on Zenodo
+([doi:10.5281/zenodo.10933165](https://doi.org/10.5281/zenodo.10933165), all
+versions; the results of 2026-11-24 are
+[doi:10.5281/zenodo.25024162](https://doi.org/10.5281/zenodo.25024162)). `scripts/zenodo_supplement.py` packs a results date folder
+(`results/`, `simulations_sixth/`, `convergence_sixth/`) into four ZIP archives
+with a common top folder, writes the dataset `README.md`, the deposition
+metadata `metadata.json` and `SHA256SUMS`, and verifies every archive:
+
+```bash
+python3 scripts/zenodo_supplement.py \
+  --root /data/koeniglab/spt/2026-11-24 \
+  --output /datam2/workspaces/spt-zenodo-2026-11-24
+```
+
+The regenerable pipeline caches (`results/cache/cells`, `analysis`, `plots`)
+are left out; the report previews are kept. `scripts/zenodo_upload.py` creates
+a new version draft of the record, replaces its files and sets the metadata;
+it never publishes. Review the draft on Zenodo and publish it there:
+
+```bash
+python3 scripts/zenodo_upload.py --supplement /datam2/workspaces/spt-zenodo-2026-11-24 --dry-run
+ZENODO_TOKEN=... python3 scripts/zenodo_upload.py --supplement /datam2/workspaces/spt-zenodo-2026-11-24
+```

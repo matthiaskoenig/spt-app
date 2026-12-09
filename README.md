@@ -9,6 +9,10 @@ Simulation of zonation-function relationships in the liver using coupled multisc
 Steffen Gerhäusser, Michelle Elias, Ahmed Ghallab, Lena Lambers, Luis Mandl, Julian Franquinet, Sonia Villegas, Uta Dahmen, Tim Ricken, Matthias König
 bioRxiv 2024.03.26.586870; doi: [10.1101/2024.03.26.586870](https://doi.org/10.1101/2024.03.26.586870)
 
+The bundled results are the SPT results of 2026-11-24 archived on Zenodo:
+[doi:10.5281/zenodo.25024162](https://doi.org/10.5281/zenodo.25024162)
+(all versions: [doi:10.5281/zenodo.10933165](https://doi.org/10.5281/zenodo.10933165)).
+
 The app is a static Vue 3 single-page application hosted on GitHub Pages. It
 needs no server: all results are bundled under `public/data`.
 
@@ -48,7 +52,7 @@ bundle from the SPT analysis.
 - Documentation: [CC BY-SA 4.0](http://creativecommons.org/licenses/by-sa/4.0/)
 
 ## Funding
-Matthias König is supported and by the German Research Foundation (DFG) within the Research Unit Programme FOR 5151
+Matthias König is supported by the German Research Foundation (DFG) within the Research Unit Programme FOR 5151
 "QuaLiPerF (Quantifying Liver Perfusion-Function Relationship in Complex Resection -
 A Systems Medicine Approach)" by grant number 436883643 and by grant number
 465194077 (Priority Programme SPP 2311, Subproject SimLivA).
