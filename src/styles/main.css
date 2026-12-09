@@ -30,7 +30,7 @@
   --content: 1680px;
   --gutter: clamp(0.875rem, 2vw, 1.5rem);
   --gap: 1rem;
-  --sidebar-width: 15rem;
+  --sidebar-width: 16rem;
   --topbar-height: 3rem;
 }
 

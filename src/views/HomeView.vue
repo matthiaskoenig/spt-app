@@ -11,7 +11,7 @@ import type { SimulationRun } from '@/lib/types'
 
 const manifest = useManifest()
 const router = useRouter()
-const { title, authors, abstract } = manifest.manuscript
+const { title, authors } = manifest.manuscript
 const patterns = manifest.simulations.patterns
 const doses = manifest.simulations.doses
 const runs = manifest.simulations.runs
@@ -132,13 +132,6 @@ const sections = [
         <h1>{{ title }}</h1>
         <p class="authors">{{ authors.join(', ') }}</p>
       </div>
-      <div class="head__links">
-        <a class="button button--primary" href="https://doi.org/10.1101/2024.03.26.586870">
-          Preprint (bioRxiv)
-        </a>
-        <a class="button" href="https://doi.org/10.5281/zenodo.10933166">Results (Zenodo)</a>
-        <a class="button" href="https://github.com/matthiaskoenig/spt-model">SPT model (SBML)</a>
-      </div>
     </header>
 
     <section class="kpis" aria-label="Key figures">
@@ -232,12 +225,6 @@ const sections = [
           </li>
         </ul>
       </div>
-      <div class="panel">
-        <div class="panel__header">
-          <h2>Abstract</h2>
-        </div>
-        <p class="abstract small">{{ abstract }}</p>
-      </div>
     </section>
   </div>
 </template>
@@ -271,11 +258,6 @@ const sections = [
   font-size: 0.875rem;
   color: var(--text-secondary);
 }
-.head__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
@@ -305,31 +287,22 @@ const sections = [
   border-radius: 2px;
 }
 .bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
-  gap: var(--gap);
   margin-top: var(--gap);
-  align-items: start;
-}
-.bottom .panel + .panel {
-  margin-top: 0;
 }
 .modules {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.5rem 1.5rem;
 }
 .modules li {
-  display: grid;
-  grid-template-columns: 9.5rem minmax(0, 1fr);
-  gap: 0.75rem;
-  padding: 0.45rem 0;
-  border-top: 1px solid var(--border);
-  align-items: baseline;
-}
-.modules li:first-child {
-  border-top: 0;
-  padding-top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--border);
 }
 .modules a {
   font-weight: 600;
@@ -338,21 +311,9 @@ const sections = [
 .modules a:hover {
   text-decoration: underline;
 }
-.abstract {
-  margin: 0;
-  color: var(--text-secondary);
-  max-width: 110ch;
-}
 @media (max-width: 1100px) {
-  .grid,
-  .bottom {
+  .grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 720px) {
-  .modules li {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.1rem;
   }
 }
 </style>

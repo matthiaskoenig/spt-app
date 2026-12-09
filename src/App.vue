@@ -56,6 +56,34 @@ const groups = [
   },
 ]
 
+/** External resources of the publication. */
+const resources = [
+  {
+    href: 'https://doi.org/10.1101/2024.03.26.586870',
+    label: 'Preprint (bioRxiv)',
+    title: 'Manuscript preprint on bioRxiv',
+    icon: 'M4 1.8h5.5l3 3v9.4h-8.5zM9.5 1.8v3h3M6 8h4.5M6 10.5h4.5',
+  },
+  {
+    href: 'https://doi.org/10.5281/zenodo.10933166',
+    label: 'Results (Zenodo)',
+    title: 'Simulation results on Zenodo',
+    icon: 'M2 4.5h12v2.5h-12zM3 7v6.5h10v-6.5M6.5 9.5h3',
+  },
+  {
+    href: 'https://github.com/matthiaskoenig/spt-model',
+    label: 'SPT model (SBML)',
+    title: 'SPT model in SBML on GitHub',
+    icon: 'M3.5 4.5a1.8 1.8 0 1 0 0 .01M12.5 4.5a1.8 1.8 0 1 0 0 .01M8 12a1.8 1.8 0 1 0 0 .01M5.3 4.5h5.4M4.4 6.1l2.7 4.3M11.6 6.1l-2.7 4.3',
+  },
+  {
+    href: 'https://github.com/matthiaskoenig/porous_media',
+    label: 'Code (porous_media)',
+    title: 'Analysis and simulation code: porous_media on GitHub',
+    icon: 'M5.5 4.5l-3.5 3.5 3.5 3.5M10.5 4.5l3.5 3.5-3.5 3.5M9 3l-2 10',
+  },
+]
+
 const short = (value: string | null | undefined) => value?.slice(0, 7) ?? '-'
 </script>
 
@@ -93,6 +121,25 @@ const short = (value: string | null | undefined) => value?.slice(0, 7) ?? '-'
             <svg viewBox="0 0 16 16" aria-hidden="true"><path :d="link.icon" /></svg>
             <span>{{ link.label }}</span>
           </RouterLink>
+        </div>
+        <div class="nav__group">
+          <p class="nav__title">Resources</p>
+          <a
+            v-for="link in resources"
+            :key="link.href"
+            :href="link.href"
+            class="nav__link"
+            :title="link.title"
+            target="_blank"
+            rel="noopener"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path :d="link.icon" /></svg>
+            <span>{{ link.label }}</span>
+            <svg class="nav__external" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M6 3.5h-2.5v9h9v-2.5M9 3.5h3.5v3.5M12.5 3.5l-5.5 5.5" />
+            </svg>
+            <span class="visually-hidden">(opens in a new tab)</span>
+          </a>
         </div>
       </nav>
       <dl v-if="manifest" class="provenance">
@@ -276,6 +323,12 @@ const short = (value: string | null | undefined) => value?.slice(0, 7) ?? '-'
   stroke-width: 1.4;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.nav__link .nav__external {
+  width: 12px;
+  height: 12px;
+  margin-left: auto;
+  opacity: 0.6;
 }
 .nav__link:hover {
   color: var(--sidebar-ink-strong);
