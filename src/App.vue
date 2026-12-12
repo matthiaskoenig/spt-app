@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 
+import AppFooter from '@/components/AppFooter.vue'
 import { loadManifest, useAsync } from '@/lib/data'
 import { setTheme, theme } from '@/lib/palette'
 import { manifestRef } from '@/lib/store'
@@ -213,14 +214,7 @@ const short = (value: string | null | undefined) => value?.slice(0, 7) ?? '-'
         </div>
         <div v-else class="page loading">Loading results…</div>
       </main>
-      <footer class="footer">
-        <span>
-          © 2024-2026 Matthias König ·
-          <a href="https://opensource.org/license/MIT">MIT</a> (code) ·
-          <a href="http://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> (content)
-        </span>
-        <span v-if="manifest" class="mono">data bundle {{ manifest.generated.slice(0, 10) }}</span>
-      </footer>
+      <AppFooter />
     </div>
   </div>
 </template>
@@ -448,19 +442,6 @@ const short = (value: string | null | undefined) => value?.slice(0, 7) ?? '-'
 }
 main {
   flex: 1;
-}
-.footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.75rem var(--gutter);
-  border-top: 1px solid var(--border);
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-}
-.footer a {
-  color: inherit;
 }
 @media (max-width: 900px) {
   .shell {
